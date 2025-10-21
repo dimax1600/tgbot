@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oshxona Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--tg-theme-bg_color);
+            color: var(--tg-theme-text_color);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container { max-width: 400px; margin: 0 auto; }
+        .header { 
+            text-align: center; 
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--tg-theme-secondary_bg_color);
+            border-radius: 12px;
+        }
+        .user-info { 
+            background: var(--tg-theme-section_bg_color);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .menu-item { 
+            background: var(--tg-theme-secondary_bg_color);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .menu-item:hover { 
+            background: var(--tg-theme-hint_color);
+            transform: translateY(-1px);
+        }
+        .menu-item.active { 
+            background: var(--tg-theme-button_color);
+            color: white;
+        }
+        .icon { font-size: 20px; }
+        .btn-main { 
+            width: 100%; 
+            padding: 15px; 
+            background: var(--tg-theme-button_color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            margin-top: 20px;
+        }
+        .order-list { 
+            background: var(--tg-theme-section_bg_color);
+            padding: 15px;
+            border-radius: 12px;
+            margin-top: 10px;
+        }
+        .order-item { 
+            padding: 8px 0;
+            border-bottom: 1px solid var(--tg-theme-hint_color);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍽️ Oshxona</h1>
+            <p>Xush kelibsiz!</p>
+        </div>
+
+        <div class="user-info" id="userInfo">
+            <strong>Foydalanuvchi:</strong> Yuklanmoqda...
+        </div>
+
+        <div class="menu-item" onclick="selectMenu('plov')">
+            <span class="icon">🍛</span>
+            <span>Plov (25,000 so'm)</span>
+        </div>
+        <div class="menu-item" onclick="selectMenu('shashlik')">
+            <span class="icon">🍢</span>
+            <span>Shashlik (20,000 so'm)</span>
+        </div>
+        <div class="menu-item" onclick="selectMenu('somsa')">
+            <span class="icon">🥟</span>
+            <span>Somsa (5,000 so'm)</span>
+        </div>
+        <div class="menu-item" onclick="selectMenu('lagmon')">
+            <span class="icon">🍜</span>
+            <span>Lag'mon (18,000 so'm)</span>
+        </div>
+
+        <div class="order-list" id="orderList">
+            <h3>Sizning buyurtmalaringiz:</h3>
+            <div id="orderItems">Hali buyurtma yo'q</div>
+            <p><strong>Jami: <span id="totalPrice">0 so'm</span></strong></p>
+        </div>
+
+        <button class="btn-main" onclick="placeOrder()">📦 Buyurtma berish</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        const user = tg.initDataUnsafe.user;
+        document.getElementById('userInfo').innerHTML = `
+            <strong>Foydalanuvchi:</strong> ${user ? user.first_name : 'Noma\'lum'}<br>
+            <strong>Telefon:</strong> Saqlangan<br>
+            <strong>ID:</strong> ${user ? user.id : 'Noma\'lum'}
+        `;
+
+        let order = [];
+        let menuItems = {
+            plov: { name: 'Plov', price: 25000 },
+            shashlik: { name: 'Shashlik', price: 20000 },
+            somsa: { name: 'Somsa', price: 5000 },
+            lagmon: { name: 'Lag\'mon', price: 18000 }
+        };
+
+        function selectMenu(item) {
+            const menuItem = document.querySelectorAll('.menu-item')[Object.keys(menuItems).indexOf(item)];
+            menuItem.classList.add('active');
+            
+            order.push(menuItems[item]);
+            updateOrder();
+            
+            setTimeout(() => {
+                menuItem.classList.remove('active');
+            }, 1000);
+        }
+
+        function updateOrder() {
+            const orderItems = document.getElementById('orderItems');
+            const totalPrice = document.getElementById('totalPrice');
+            
+            if (order.length === 0) {
+                orderItems.innerHTML = 'Hali buyurtma yo\'q';
+                totalPrice.textContent = '0 so\'m';
+                return;
+            }
+            
+            orderItems.innerHTML = order.map(item => 
+                `<div class="order-item">${item.name} - ${item.price.toLocaleString()} so'm</div>`
+            ).join('');
+            
+            const total = order.reduce((sum, item) => sum + item.price, 0);
+            totalPrice.textContent = total.toLocaleString() + ' so\'m';
+        }
+
+        function placeOrder() {
+            if (order.length === 0) {
+                tg.showAlert('Avval taom tanlang! 🍽️');
+                return;
+            }
+            
+            const total = order.reduce((sum, item) => sum + item.price, 0);
+            tg.showConfirm('Buyurtma berish', `Jami: ${total.toLocaleString()} so'm\nTasdiqlaysizmi?`)
+                .then((confirmed) => {
+                    if (confirmed) {
+                        tg.sendData(JSON.stringify({
+                            order: order,
+                            total: total,
+                            user: user
+                        }));
+                        tg.close();
+                    }
+                });
+        }
+
+        tg.BackButton.onClick(() => tg.close());
+        tg.BackButton.show();
+    </script>
+</body>
+</html>
